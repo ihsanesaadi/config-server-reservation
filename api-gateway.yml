@@ -1,0 +1,60 @@
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # Front API Routes
+        - id: front-api
+          uri: lb://front-api
+          predicates:
+            - Path=/api/v1/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: frontApiCircuitBreaker
+                fallbackUri: forward:/fallback/front-api
+
+        # Resource Service Routes
+        - id: resource-service
+          uri: lb://resource-service
+          predicates:
+            - Path=/resources/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: resourceCircuitBreaker
+
+        # Reservation Service Routes
+        - id: reservation-service
+          uri: lb://reservation-service
+          predicates:
+            - Path=/reservations/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: reservationCircuitBreaker
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+        - name: Retry
+          args:
+            retries: 3
+            methods: GET,POST,PUT,DELETE
+            backoff:
+              firstBackoff: 50ms
+              maxBackoff: 500ms
+
+jwt:
+  secret: yourSecretKeyForJWTTokenGenerationMustBeLongEnoughForHS256Algorithm
+  expiration: 86400000
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty.http.client: DEBUG
